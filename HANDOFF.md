@@ -220,3 +220,67 @@ npm run dev
 5. Информацию, что Docker пока недоступен, PostgreSQL и Redis нужно поднимать вручную
 
 Последнее действие: исправлен путь к `.env` и добавлен `JWT_SECRET`. Следующим шагом — запустить БД и применить Alembic миграции.
+
+## 13. Запуск в GitHub Codespaces
+
+Проект поддерживает запуск в GitHub Codespaces через конфигурацию Dev Container (`.devcontainer/`).
+
+### Что входит в конфигурацию
+
+| Файл | Назначение |
+|------|------------|
+| `.devcontainer/devcontainer.json` | Конфигурация Codespaces: сборка, сервисы, проброс портов, расширения VS Code |
+| `.devcontainer/Dockerfile` | Образ с Python 3.14, PostgreSQL клиентом, Redis клиентом, Node.js |
+| `.devcontainer/docker-compose.yml` | Сервисы: `db` (Postgres 16), `redis` (Redis 7), `backend` (FastAPI) |
+| `.devcontainer/README.md` | Подробная инструкция по быстрому старту |
+
+### Пробрасываемые порты
+
+| Порт | Сервис |
+|------|--------|
+| 8000 | Backend API |
+| 5432 | PostgreSQL |
+| 6379 | Redis |
+| 5173 | Frontend |
+
+### Быстрый старт
+
+1. Откройте репозиторий на GitHub: `https://github.com/Linar-S/marketplace`
+2. Нажмите **Code → Codespaces → Create codespace on main**
+3. Дождитесь завершения установки (postCreateCommand установит `pip` и `npm` зависимости)
+4. Создайте файл `.env` в корне проекта (пример в `.env.example`):
+   ```env
+   DATABASE_URL=postgresql+asyncpg://shop:shop@db:5432/shop
+   REDIS_URL=redis://redis:6379/0
+   CORS_ORIGINS=http://localhost:5173
+   JWT_SECRET=dev-secret-change-me
+   ```
+5. Примените миграции Alembic:
+   ```bash
+   cd backend
+   alembic upgrade head
+   ```
+6. Backend будет доступен по адресу: `https://<имя-codespace>-8000.app.github.dev`
+
+### Полезные команды в Codespace
+
+```bash
+# Backend
+cd backend
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
+# Alembic
+alembic heads
+alembic current
+alembic upgrade head
+
+# Frontend
+cd frontend
+npm run dev -- --host 0.0.0.0
+```
+
+### Ограничения
+
+- `.env` не коммитится (в `.gitignore`) — создайте его вручную
+- `JWT_SECRET=dev-secret-change-me` только для разработки, не для продакшена
+- `asyncpg==0.32.0` вместо `0.30.0` (совместимость с окружением)
