@@ -1,10 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from importlib import import_module
 
 from app.api.deps import get_db, require_sync_key
-from app.integrations.1c.client import OneCError, OneCNotConfigured
-from app.integrations.1c.sync import sync_products
 from app.schemas.catalog import ProductSyncOut
+
+_onec_client = import_module("app.integrations.1c.client")
+_onec_sync = import_module("app.integrations.1c.sync")
+OneCError = _onec_client.OneCError
+OneCNotConfigured = _onec_client.OneCNotConfigured
+sync_products = _onec_sync.sync_products
 
 router = APIRouter()
 

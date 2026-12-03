@@ -1,13 +1,18 @@
 import re
 from decimal import Decimal, InvalidOperation
+from importlib import import_module
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.crud import crud_order, crud_product
-from app.integrations.1c.client import OneCClient, OneCError, OneCNotConfigured
 from app.models.catalog import Product
 from app.models.order import Order
+
+_onec_client = import_module("app.integrations.1c.client")
+OneCClient = _onec_client.OneCClient
+OneCError = _onec_client.OneCError
+OneCNotConfigured = _onec_client.OneCNotConfigured
 
 _SLUG_CLEAN = re.compile(r"[^\w]+", flags=re.UNICODE)
 

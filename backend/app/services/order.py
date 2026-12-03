@@ -1,13 +1,18 @@
 from decimal import Decimal
+from importlib import import_module
 
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud import crud_cart, crud_order, crud_product
-from app.integrations.1c.client import OneCError, OneCNotConfigured
-from app.integrations.1c.sync import push_order
 from app.models.order import Order, OrderItem
 from app.models.user import User
+
+_onec_client = import_module("app.integrations.1c.client")
+_onec_sync = import_module("app.integrations.1c.sync")
+OneCError = _onec_client.OneCError
+OneCNotConfigured = _onec_client.OneCNotConfigured
+push_order = _onec_sync.push_order
 
 
 async def list_user_orders(db: AsyncSession, user: User) -> list[Order]:
