@@ -225,6 +225,115 @@ npm run dev
 
 Проект поддерживает запуск в GitHub Codespaces через конфигурацию Dev Container (`.devcontainer/`).
 
+
+## 13. Фронтенд (Vue 3 + Vite)
+
+Реализована клиентская часть маркетплейса на Vue 3 с использованием Vite, Pinia и Axios.
+
+### Стек технологий
+| Инструмент | Назначение |
+|------------|------------|
+| Vue 3 | Composition API, script setup |
+| Vue Router | Маршрутизация с защитой авторизации |
+| Pinia | Глобальное состояние (авторизация, корзина, заказы) |
+| Axios | HTTP-запросы к бэкенду |
+| Vite | Сборка и dev-сервер |
+
+### Архитектура frontend
+
+```
+frontend/src/
+├── api/           # Axios клиент + auth/cart/orders API
+├── components/ui/ # Button, Input, Card
+├── stores/        # Pinia: auth, cart, orders
+├── views/         # Страницы: Auth, Cart, Orders, Order, Product, Catalog
+├── App.vue        # Каркас с шапкой навигации
+└── router/        # Vue Router с Guards (requiresAuth)
+```
+
+### Маршрутизация
+
+| Маршрут | Название | Доступность |
+|---------|----------|-------------|
+| `/` | catalog | Для всех пользователей |
+| `/product/:slug` | product | Для всех пользователей |
+| `/login` | login | Для всех (регистрация тоже) |
+| `/register` | register | Для всех |
+| `/profile` | profile | Только авторизованные |
+| `/cart` | cart | Для всех (гостевая корзина + авторизованная) |
+| `/orders` | orders | Только авторизованные |
+| `/orders/:id` | order | Только авторизованные |
+
+### Как запустить фронтенд
+
+```bash
+cd frontend
+npm install
+npm run dev -- --host 0.0.0.0 --port 5173
+```
+
+Фронтенд будет доступен по адресу: http://localhost:5173
+
+### API прокси
+
+Vite проксирует запросы `/api` на бэкенд `http://localhost:8000`.
+
+Примеры запросов из фронтенда:
+
+```javascript
+// Из api/catalog.js
+getProducts(), getProductBySlug(slug)
+
+// Из api/auth.js
+register(data), login(data), me()
+
+// Из api/cart.js
+getCart(), addCartItem(productId, quantity), updateCartItem(productId, quantity), removeCartItem(productId)
+
+// Из api/orders.js
+getOrders(), getOrder(orderId), checkout()
+```
+
+### Доступные страницы для ручного тестирования
+
+| Страница | Адрес | Описание |
+|----------|-------|----------|
+| Каталог | http://localhost:5173/ | Список товаров с карточками |
+| Товар | http://localhost:5173/product/smartphone | Страница товара с кнопкой "В корзину" |
+| Вход | http://localhost:5173/login | Форма входа |
+| Регистрация | http://localhost:5173/register | Форма регистрации |
+| Профиль | http://localhost:5173/profile | Профиль пользователя (только залогиненным) |
+| Корзина | http://localhost:5173/cart | Список товаров в корзине |
+| Заказы | http://localhost:5173/orders | Мои заказы |
+| Оформление заказа | http://localhost:5173/orders/checkout | Создание заказа из корзины |
+
+### Зависимости (добавлены в `frontend/package.json`)
+
+| Пакет | Версия | Назначение |
+|-------|--------|------------|
+| `axios` | ^1.7.9 | HTTP клиент |
+| `pinia` | ^2.3.0 | State management (Store) |
+| `vue` | ^3.5.13 | Фреймворк |
+| `vue-router` | ^4.5.0 | Навигация |
+
+### Изменения в `.env` (уже есть в репозитории)
+
+В `.env` добавлено:
+```
+DATABASE_URL=sqlite+aiosqlite:///./marketplace.db
+REDIS_URL=redis://localhost:6379/0
+CORS_ORIGINS=http://localhost:5173
+JWT_SECRET=dev-secret-change-me
+```
+
+### Как переключиться с SQLite на PostgreSQL
+
+Верните в `.env` оригинальный URL:
+```env
+DATABASE_URL=postgresql+asyncpg://shop:shop@db:5432/shop
+```
+И установите `asyncpg` вместо `aiosqlite`.
+
 ### Что входит в конфигурацию
 
 | Файл | Назначение |
