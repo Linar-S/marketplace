@@ -2,19 +2,26 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from prometheus_fastapi_instrumentator import Instrumentator
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
 import app.models  # noqa: F401
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import SessionLocal, engine
+from app.core.metrics import PrometheusMiddleware, metrics_response
 from app.scripts.seed import seed_data
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    async with SessionLocal() as db:
-        await seed_data(db)
+    try:
+        async with SessionLocal() as db:
+            await seed_data(db)
+    except (OperationalError, ProgrammingError) as exc:
+        raise RuntimeError(
+            "Database schema is not initialized. Run `alembic upgrade head` "
+            "from the backend directory before starting the API."
+        ) from exc
     yield
     await engine.dispose()
 
@@ -27,6 +34,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(PrometheusMiddleware)
 
 app.include_router(api_router, prefix="/api/v1")
 
@@ -36,4 +44,6 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-Instrumentator().instrument(app).expose(app, endpoint="/metrics")
+@app.get("/metrics", include_in_schema=False)
+async def metrics():
+    return metrics_response()

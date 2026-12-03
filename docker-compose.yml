@@ -7,19 +7,32 @@ services:
     ports:
       - "5432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U shop"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-shop} -d ${POSTGRES_DB:-shop}"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   redis:
     image: redis:7-alpine
     ports:
       - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   backend:
     build: ./backend
     env_file: .env
+    environment:
+      # Compose always uses PostgreSQL, even when .env contains the local
+      # SQLite URL. This is the single place that decides the database for
+      # the Docker stack.
+      DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-shop}:${POSTGRES_PASSWORD:-shop}@db:5432/${POSTGRES_DB:-shop}"
+      REDIS_URL: "redis://redis:6379/0"
+      JWT_SECRET: "${JWT_SECRET:-dev-secret-change-me}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:5173}"
     volumes:
       - ./backend/app:/app/app
     ports:
@@ -28,10 +41,14 @@ services:
       db:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
 
   frontend:
     build: ./frontend
+    environment:
+      # Vite runs inside its own container, so "localhost" would point at the
+      # frontend container instead of the API.
+      VITE_API_PROXY_TARGET: http://backend:8000
     volumes:
       - ./frontend:/app
       - /app/node_modules

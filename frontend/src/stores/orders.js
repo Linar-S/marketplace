@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import { getOrders, getOrder, checkout } from '@/api/orders'
+import { ref } from 'vue'
+import { getOrders, getOrder, checkout } from '../api/orders.js'
+import { extractErrorMessage } from '../utils/errors.js'
 
 export const useOrdersStore = defineStore('orders', () => {
   const orders = ref([])
@@ -15,7 +16,7 @@ export const useOrdersStore = defineStore('orders', () => {
       orders.value = data.items || []
       return data
     } catch (err) {
-      error.value = err.response?.data?.detail || 'Ошибка загрузки заказов'
+      error.value = extractErrorMessage(err, 'Ошибка загрузки заказов')
       throw err
     } finally {
       loading.value = false
@@ -26,10 +27,9 @@ export const useOrdersStore = defineStore('orders', () => {
     loading.value = true
     error.value = null
     try {
-      const data = await getOrder(orderId)
-      return data
+      return await getOrder(orderId)
     } catch (err) {
-      error.value = err.response?.data?.detail || 'Ошибка загрузки заказа'
+      error.value = extractErrorMessage(err, 'Ошибка загрузки заказа')
       throw err
     } finally {
       loading.value = false
@@ -44,7 +44,7 @@ export const useOrdersStore = defineStore('orders', () => {
       orders.value.unshift(data)
       return data
     } catch (err) {
-      error.value = err.response?.data?.detail || 'Ошибка оформления заказа'
+      error.value = extractErrorMessage(err, 'Ошибка оформления заказа')
       throw err
     } finally {
       loading.value = false

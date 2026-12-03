@@ -1,22 +1,33 @@
-import apiClient from './client'
+import apiClient from './client.js'
+import { ensureCartToken } from '../utils/storage.js'
+
+const cartHeaders = () => ({ 'X-Cart-Token': ensureCartToken() })
 
 export const getCart = async () => {
-  const response = await apiClient.get('/cart')
+  const response = await apiClient.get('/cart', { headers: cartHeaders() })
   return response.data
 }
 
 export const addCartItem = async (productId, quantity) => {
-  const response = await apiClient.post('/cart/items', { product_id: productId, quantity })
+  const response = await apiClient.post(
+    '/cart/items',
+    { product_id: productId, quantity },
+    { headers: cartHeaders() },
+  )
   return response.data
 }
 
 export const updateCartItem = async (productId, quantity) => {
-  const response = await apiClient.patch(`/cart/items/${productId}`, { quantity })
+  const response = await apiClient.patch(
+    `/cart/items/${productId}`,
+    { quantity },
+    { headers: cartHeaders() },
+  )
   return response.data
 }
 
 export const removeCartItem = async (productId) => {
-  const response = await apiClient.delete(`/cart/items/${productId}`)
+  const response = await apiClient.delete(`/cart/items/${productId}`, { headers: cartHeaders() })
   return response.data
 }
 

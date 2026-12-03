@@ -3,6 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useCartStore } from '@/stores/cart'
 import { onMounted, ref } from 'vue'
 import { getProductBySlug } from '@/api/catalog'
+import { extractErrorMessage } from '@/utils/errors'
 import Button from '@/components/ui/Button.vue'
 import Input from '@/components/ui/Input.vue'
 
@@ -12,6 +13,7 @@ const cartStore = useCartStore()
 const product = ref(null)
 const quantity = ref(1)
 const loading = ref(true)
+const addError = ref(null)
 
 onMounted(async () => {
   try {
@@ -26,8 +28,13 @@ onMounted(async () => {
 
 const addToCart = async () => {
   if (!product.value) return
-  await cartStore.addItem(product.value.id, quantity.value)
-  router.push({ name: 'cart' })
+  addError.value = null
+  try {
+    await cartStore.addItem(product.value.id, Number(quantity.value) || 1)
+    router.push({ name: 'cart' })
+  } catch (err) {
+    addError.value = extractErrorMessage(err, 'Не удалось добавить товар в корзину')
+  }
 }
 </script>
 
@@ -54,12 +61,18 @@ const addToCart = async () => {
           </div>
 
           <div class="quantity-selector">
-            <Input v-model.number="quantity" type="number" min="1" max="999" size="md" />
+            <Input
+              v-model="quantity"
+              type="number"
+              min="1"
+              :max="product.stock"
+              size="md"
+            />
           </div>
 
           <Button
             variant="primary"
-            :disabled="product.stock === 0 || quantity.value > product.stock"
+            :disabled="product.stock === 0 || quantity < 1 || quantity > product.stock"
             :loading="cartStore.loading"
             fullWidth
             @click="addToCart"
@@ -68,6 +81,7 @@ const addToCart = async () => {
           </Button>
 
           <p v-if="product.stock === 0" class="out-of-stock">Товар закончился</p>
+          <p v-if="addError" class="out-of-stock">{{ addError }}</p>
         </div>
       </div>
     </div>

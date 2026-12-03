@@ -1,6 +1,33 @@
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _resolve_sqlite_url(url: str) -> str:
+    """Make relative SQLite paths independent of the current working directory.
+
+    `sqlite+aiosqlite:///./marketplace.db` used to create a different database
+    depending on where uvicorn was started. Relative SQLite paths now always
+    resolve against the `backend/` directory, so the app, Alembic and tests all
+    see the same file. PostgreSQL URLs are returned unchanged.
+    """
+    if not url.startswith("sqlite+") or ":///" not in url:
+        return url
+
+    scheme, path = url.split(":///", 1)
+    if not path or path == ":memory:" or path.startswith("file:"):
+        return url
+
+    candidate = Path(path)
+    if candidate.is_absolute():
+        return url
+
+    resolved = (BACKEND_DIR / candidate).resolve()
+    return f"{scheme}:///{resolved.as_posix()}"
 
 
 class Settings(BaseSettings):
@@ -18,9 +45,14 @@ class Settings(BaseSettings):
     onec_orders_path: str = "/hs/marketplace/orders"
 
     model_config = SettingsConfigDict(
-        env_file=str(Path(__file__).resolve().parent.parent.parent.parent / ".env"),
+        env_file=str(PROJECT_ROOT / ".env"),
         extra="ignore",
     )
+
+    @field_validator("database_url")
+    @classmethod
+    def _normalize_database_url(cls, value: str) -> str:
+        return _resolve_sqlite_url(value)
 
 
 settings = Settings()

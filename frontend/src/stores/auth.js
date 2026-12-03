@@ -1,34 +1,72 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import { register, login, me } from '@/api/auth'
+import { computed, ref } from 'vue'
+import { login as loginRequest, me, register as registerRequest } from '../api/auth.js'
+import { extractErrorMessage } from '../utils/errors.js'
+import { getToken, setToken } from '../utils/storage.js'
+import { useCartStore } from './cart.js'
 
 export const useAuthStore = defineStore('auth', () => {
-  const token = ref(localStorage.getItem('token') || null)
+  const token = ref(getToken())
   const user = ref(null)
   const loading = ref(false)
   const error = ref(null)
+  const initialized = ref(false)
 
-  const isAuthenticated = computed(() => !!token.value)
+  let sessionPromise = null
 
-  const setToken = (newToken) => {
+  const isAuthenticated = computed(() => Boolean(token.value))
+
+  const applyToken = (newToken) => {
     token.value = newToken
-    if (newToken) {
-      localStorage.setItem('token', newToken)
-    } else {
-      localStorage.removeItem('token')
+    setToken(newToken)
+  }
+
+  const fetchUser = async () => {
+    if (!token.value) return null
+    try {
+      const data = await me()
+      user.value = data
+      return data
+    } catch (err) {
+      if (err.response?.status === 401) {
+        user.value = null
+        applyToken(null)
+      }
+      throw err
     }
+  }
+
+  /**
+   * Restores the session from the persisted token exactly once.
+   * Safe to call from the router guard and the app shell concurrently.
+   */
+  const ensureSession = async () => {
+    if (sessionPromise) return sessionPromise
+    sessionPromise = (async () => {
+      try {
+        if (token.value && !user.value) {
+          await fetchUser()
+        }
+      } catch {
+        // An invalid/expired token is dropped by fetchUser itself.
+      } finally {
+        initialized.value = true
+      }
+    })()
+    return sessionPromise
   }
 
   const loginUser = async (email, password) => {
     loading.value = true
     error.value = null
     try {
-      const data = await login({ email, password })
-      setToken(data.access_token)
+      const data = await loginRequest({ email, password })
+      applyToken(data.access_token)
       await fetchUser()
+      await mergeGuestCart()
       return data
     } catch (err) {
-      error.value = err.response?.data?.detail || 'Ошибка входа'
+      error.value = extractErrorMessage(err, 'Ошибка входа')
       throw err
     } finally {
       loading.value = false
@@ -39,32 +77,38 @@ export const useAuthStore = defineStore('auth', () => {
     loading.value = true
     error.value = null
     try {
-      const data = await register({ email, password, full_name: fullName })
-      setToken(data.access_token)
+      const data = await registerRequest({ email, password, full_name: fullName })
+      applyToken(data.access_token)
       await fetchUser()
+      await mergeGuestCart()
       return data
     } catch (err) {
-      error.value = err.response?.data?.detail || 'Ошибка регистрации'
+      error.value = extractErrorMessage(err, 'Ошибка регистрации')
       throw err
     } finally {
       loading.value = false
     }
   }
 
-  const fetchUser = async () => {
-    if (!token.value) return
+  const mergeGuestCart = async () => {
+    const cartStore = useCartStore()
     try {
-      const data = await me()
-      user.value = data
-    } catch (err) {
-      user.value = null
-      setToken(null)
+      await cartStore.mergeGuest()
+    } catch {
+      // A failed merge (e.g. Redis is down) must not break the login flow.
     }
   }
 
   const logout = () => {
     user.value = null
-    setToken(null)
+    error.value = null
+    initialized.value = true
+    sessionPromise = Promise.resolve()
+    applyToken(null)
+  }
+
+  const clearError = () => {
+    error.value = null
   }
 
   return {
@@ -72,11 +116,13 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     loading,
     error,
+    initialized,
     isAuthenticated,
-    setToken,
+    ensureSession,
+    fetchUser,
     login: loginUser,
     register: registerUser,
-    fetchUser,
     logout,
+    clearError,
   }
 })

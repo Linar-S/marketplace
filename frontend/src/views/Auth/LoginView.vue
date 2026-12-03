@@ -1,44 +1,61 @@
 <script setup>
 import { useAuthStore } from '@/stores/auth'
-import { useRouter } from 'vue-router'
-import { ref, computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { extractErrorMessage } from '@/utils/errors'
 import Button from '@/components/ui/Button.vue'
 import Input from '@/components/ui/Input.vue'
 
 const authStore = useAuthStore()
+const route = useRoute()
 const router = useRouter()
 
 const email = ref('')
 const password = ref('')
-const loading = ref(false)
 const error = ref(null)
 
-const redirect = computed(() => router.currentRoute.value.query.redirect || '/')
+const redirect = computed(() => route.query.redirect)
 
 const handleLogin = async () => {
   error.value = null
-  loading.value = true
   try {
-    await authStore.login(email.value, password.value)
-    router.push(redirect.value)
+    await authStore.login(email.value.trim(), password.value)
+    const target = redirect.value
+    if (typeof target === 'string' && target.startsWith('/')) {
+      router.replace(target)
+    } else {
+      router.replace({ name: 'catalog' })
+    }
   } catch (err) {
-    error.value = err.response?.data?.detail || 'Ошибка входа'
-  } finally {
-    loading.value = false
+    error.value = extractErrorMessage(err, 'Ошибка входа')
   }
 }
 </script>
 
 <template>
   <div class="auth-page">
-    <div class="auth-card">
+    <form class="auth-card" @submit.prevent="handleLogin">
       <h1>Вход</h1>
       <p class="subtitle">Войдите в свой аккаунт</p>
 
-      <Input v-model="email" label="Email" type="email" placeholder="email@example.com" />
-      <Input v-model="password" label="Пароль" type="password" placeholder="••••••••" />
+      <Input
+        v-model="email"
+        label="Email"
+        type="email"
+        placeholder="email@example.com"
+        autocomplete="email"
+        required
+      />
+      <Input
+        v-model="password"
+        label="Пароль"
+        type="password"
+        placeholder="••••••••"
+        autocomplete="current-password"
+        required
+      />
 
-      <Button variant="primary" :loading="authStore.loading" fullWidth @click="handleLogin">
+      <Button type="submit" variant="primary" :loading="authStore.loading" fullWidth>
         Войти
       </Button>
 
@@ -48,7 +65,7 @@ const handleLogin = async () => {
         Нет аккаунта?
         <RouterLink :to="{ name: 'register' }" class="link">Зарегистрироваться</RouterLink>
       </p>
-    </div>
+    </form>
   </div>
 </template>
 
@@ -64,6 +81,9 @@ const handleLogin = async () => {
 .auth-card {
   max-width: 400px;
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .auth-card h1 {

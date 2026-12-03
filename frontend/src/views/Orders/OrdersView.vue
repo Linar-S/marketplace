@@ -1,14 +1,17 @@
 <script setup>
 import { useOrdersStore } from '@/stores/orders'
-import { onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { onMounted } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 import Card from '@/components/ui/Card.vue'
 import Button from '@/components/ui/Button.vue'
 
 const ordersStore = useOrdersStore()
+const router = useRouter()
+
+const goCatalog = () => router.push({ name: 'catalog' })
 
 onMounted(() => {
-  ordersStore.fetchOrders()
+  ordersStore.fetchOrders().catch(() => {})
 })
 </script>
 
@@ -23,7 +26,8 @@ onMounted(() => {
 
     <div v-else-if="ordersStore.orders.length === 0" class="empty">
       <p>Заказов пока нет</p>
-      <Button variant="outline" :to="{ name: 'catalog' }">Перейти в каталог</Button>
+      <p v-if="ordersStore.error" class="error">{{ ordersStore.error }}</p>
+      <Button variant="outline" @click="goCatalog">Перейти в каталог</Button>
     </div>
 
     <div v-else class="orders-list">

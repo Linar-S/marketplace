@@ -1,12 +1,34 @@
 <script setup>
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
+import { UNAUTHORIZED_EVENT } from '@/api/client'
 import Button from '@/components/ui/Button.vue'
-import { computed } from 'vue'
+import { onMounted, onUnmounted } from 'vue'
 
 const authStore = useAuthStore()
 const cartStore = useCartStore()
+const router = useRouter()
+
+const handleUnauthorized = () => {
+  authStore.logout()
+  const current = router.currentRoute.value
+  if (current.meta.requiresAuth) {
+    router.replace({ name: 'login', query: { redirect: current.fullPath } })
+  }
+}
+
+onMounted(async () => {
+  window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized)
+  await authStore.ensureSession()
+  if (authStore.isAuthenticated) {
+    cartStore.fetchCart().catch(() => {})
+  }
+})
+
+onUnmounted(() => {
+  window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized)
+})
 </script>
 
 <template>

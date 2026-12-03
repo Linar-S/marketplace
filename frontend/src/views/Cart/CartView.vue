@@ -1,26 +1,47 @@
 <script setup>
 import { useCartStore } from '@/stores/cart'
-import { ref, onMounted } from 'vue'
+import { useOrdersStore } from '@/stores/orders'
+import { useAuthStore } from '@/stores/auth'
+import { useRouter } from 'vue-router'
+import { onMounted, ref } from 'vue'
+import { extractErrorMessage } from '@/utils/errors'
 import Button from '@/components/ui/Button.vue'
 import Card from '@/components/ui/Card.vue'
 import Input from '@/components/ui/Input.vue'
 
 const cartStore = useCartStore()
-const cartToken = ref(localStorage.getItem('cart_token') || '')
+const ordersStore = useOrdersStore()
+const authStore = useAuthStore()
+const router = useRouter()
+const checkoutError = ref(null)
 
-const mergeCart = async () => {
-  if (!cartToken.value) return
-  try {
-    await cartStore.fetchCart()
-    localStorage.setItem('cart_token', cartToken.value)
-  } catch (e) {
-    console.error('Merge failed', e)
-  }
+onMounted(() => {
+  cartStore.fetchCart().catch(() => {})
+})
+
+const changeQuantity = (item, quantity) => {
+  const next = Number(quantity)
+  if (!Number.isFinite(next) || next < 0) return
+  cartStore.setQuantity(item.product_id, next).catch(() => {})
 }
 
-onMounted(async () => {
-  await cartStore.fetchCart()
-})
+const goCatalog = () => router.push({ name: 'catalog' })
+
+const checkout = async () => {
+  if (!authStore.isAuthenticated) {
+    router.push({ name: 'login', query: { redirect: '/cart' } })
+    return
+  }
+
+  checkoutError.value = null
+  try {
+    const order = await ordersStore.checkout()
+    await cartStore.fetchCart().catch(() => {})
+    router.push({ name: 'order', params: { id: order.id } })
+  } catch (err) {
+    checkoutError.value = extractErrorMessage(err, 'Ошибка оформления заказа')
+  }
+}
 </script>
 
 <template>
@@ -30,9 +51,12 @@ onMounted(async () => {
       <p class="subtitle">Ваши товары</p>
     </div>
 
-    <div v-if="cartStore.items.length === 0" class="empty-cart">
+    <div v-if="cartStore.loading && cartStore.items.length === 0" class="loading">Загрузка корзины...</div>
+
+    <div v-else-if="cartStore.items.length === 0" class="empty-cart">
       <p>Корзина пуста</p>
-      <Button variant="outline" :to="{ name: 'catalog' }">Перейти в каталог</Button>
+      <p v-if="cartStore.error" class="error">{{ cartStore.error }}</p>
+      <Button variant="outline" @click="goCatalog">Перейти в каталог</Button>
     </div>
 
     <div v-else class="cart-content">
@@ -44,18 +68,19 @@ onMounted(async () => {
           :subtitle="`Артикул: ${item.slug}`"
         >
           <div class="item-controls" slot="actions">
-            <Button variant="outline" size="sm" @click="cartStore.setQuantity(item.product_id, item.quantity - 1)">
+            <Button variant="outline" size="sm" @click="changeQuantity(item, item.quantity - 1)">
               −
             </Button>
             <Input
-              v-model.number="item.quantity"
+              :model-value="item.quantity"
               type="number"
               min="1"
               max="999"
               size="sm"
               class="quantity-input"
+              @update:model-value="changeQuantity(item, $event)"
             />
-            <Button variant="outline" size="sm" @click="cartStore.setQuantity(item.product_id, item.quantity + 1)">
+            <Button variant="outline" size="sm" @click="changeQuantity(item, item.quantity + 1)">
               +
             </Button>
             <Button variant="text" size="sm" class="remove-btn" @click="cartStore.removeItem(item.product_id)">
@@ -63,16 +88,26 @@ onMounted(async () => {
             </Button>
           </div>
           <div class="item-price">
-            {{ item.price }} ₽ × {{ item.quantity }} = {{ (item.price * item.quantity) }} ₽
+            {{ item.price }} ₽ × {{ item.quantity }} = {{ item.line_total }} ₽
           </div>
         </Card>
       </div>
 
       <div class="cart-summary">
         <h3>Итого: {{ cartStore.total }} ₽</h3>
-        <Button variant="primary" :disabled="cartStore.itemCount === 0" @click="checkout">
+        <p v-if="checkoutError" class="error">{{ checkoutError }}</p>
+        <Button
+          variant="primary"
+          :disabled="cartStore.itemCount === 0"
+          :loading="ordersStore.loading"
+          fullWidth
+          @click="checkout"
+        >
           Оформить заказ
         </Button>
+        <p v-if="!authStore.isAuthenticated" class="hint">
+          Для оформления заказа нужно войти в аккаунт — корзина сохранится.
+        </p>
       </div>
     </div>
   </div>
@@ -95,11 +130,18 @@ onMounted(async () => {
   color: #6e6e73;
 }
 
+.loading {
+  padding: 40px;
+  text-align: center;
+  color: #6e6e73;
+}
+
 .empty-cart {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 12px;
   padding: 60px 20px;
   text-align: center;
   color: #6e6e73;
@@ -153,7 +195,22 @@ onMounted(async () => {
   color: #1d1d1f;
 }
 
-.checkout-btn {
-  width: 100%;
+.error {
+  margin: 0 0 12px 0;
+  font-size: 14px;
+  color: #ff3b30;
+}
+
+.hint {
+  margin: 12px 0 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #6e6e73;
+}
+
+@media (max-width: 768px) {
+  .cart-content {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

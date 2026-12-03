@@ -13,7 +13,11 @@
       :value="modelValue"
       :disabled="disabled"
       :required="required"
-      @input="$emit('update:modelValue', $event.target.value)"
+      :min="min"
+      :max="max"
+      :step="step"
+      :autocomplete="autocomplete"
+      @input="handleInput"
       @blur="$emit('blur', $event)"
       @focus="$emit('focus', $event)"
     />
@@ -22,8 +26,10 @@
 </template>
 
 <script setup>
-defineProps({
-  modelValue: { type: String, default: '' },
+import { ref } from 'vue'
+
+const props = defineProps({
+  modelValue: { type: [String, Number], default: '' },
   label: { type: String, default: '' },
   type: { type: String, default: 'text' },
   placeholder: { type: String, default: '' },
@@ -31,10 +37,23 @@ defineProps({
   disabled: { type: Boolean, default: false },
   required: { type: Boolean, default: false },
   size: { type: String, default: 'md' }, // sm | md | lg
+  min: { type: [String, Number], default: undefined },
+  max: { type: [String, Number], default: undefined },
+  step: { type: [String, Number], default: undefined },
+  autocomplete: { type: String, default: undefined },
 })
 
 const emit = defineEmits(['update:modelValue', 'blur', 'focus'])
-const inputRef = defineRef ? defineRef(null) : null
+const inputRef = ref(null)
+
+const handleInput = (event) => {
+  const raw = event.target.value
+  emit('update:modelValue', props.type === 'number' && raw !== '' ? Number(raw) : raw)
+}
+
+defineExpose({
+  focus: () => inputRef.value?.focus(),
+})
 </script>
 
 <style scoped>

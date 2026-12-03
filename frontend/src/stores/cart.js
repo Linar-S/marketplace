@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import { getCart, addCartItem, updateCartItem, removeCartItem } from '@/api/cart'
+import { computed, ref } from 'vue'
+import { getCart, addCartItem, updateCartItem, removeCartItem, mergeCart } from '../api/cart.js'
+import { extractErrorMessage } from '../utils/errors.js'
+import { getCartToken, setCartToken } from '../utils/storage.js'
 
 export const useCartStore = defineStore('cart', () => {
   const items = ref([])
@@ -10,16 +12,20 @@ export const useCartStore = defineStore('cart', () => {
 
   const itemCount = computed(() => items.value.reduce((sum, item) => sum + item.quantity, 0))
 
+  const applyCart = (data) => {
+    items.value = data.items || []
+    total.value = data.total || 0
+  }
+
   const fetchCart = async () => {
     loading.value = true
     error.value = null
     try {
       const data = await getCart()
-      items.value = data.items || []
-      total.value = data.total || 0
+      applyCart(data)
       return data
     } catch (err) {
-      error.value = err.response?.data?.detail || 'Ошибка загрузки корзины'
+      error.value = extractErrorMessage(err, 'Ошибка загрузки корзины')
       throw err
     } finally {
       loading.value = false
@@ -31,11 +37,10 @@ export const useCartStore = defineStore('cart', () => {
     error.value = null
     try {
       const data = await addCartItem(productId, quantity)
-      items.value = data.items || []
-      total.value = data.total || 0
+      applyCart(data)
       return data
     } catch (err) {
-      error.value = err.response?.data?.detail || 'Ошибка добавления в корзину'
+      error.value = extractErrorMessage(err, 'Ошибка добавления в корзину')
       throw err
     } finally {
       loading.value = false
@@ -50,11 +55,10 @@ export const useCartStore = defineStore('cart', () => {
     error.value = null
     try {
       const data = await updateCartItem(productId, quantity)
-      items.value = data.items || []
-      total.value = data.total || 0
+      applyCart(data)
       return data
     } catch (err) {
-      error.value = err.response?.data?.detail || 'Ошибка обновления корзины'
+      error.value = extractErrorMessage(err, 'Ошибка обновления корзины')
       throw err
     } finally {
       loading.value = false
@@ -66,11 +70,34 @@ export const useCartStore = defineStore('cart', () => {
     error.value = null
     try {
       const data = await removeCartItem(productId)
-      items.value = data.items || []
-      total.value = data.total || 0
+      applyCart(data)
       return data
     } catch (err) {
-      error.value = err.response?.data?.detail || 'Ошибка удаления из корзины'
+      error.value = extractErrorMessage(err, 'Ошибка удаления из корзины')
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  /**
+   * Moves the guest cart (Redis, X-Cart-Token) into the authorised cart.
+   * Called right after login/registration.
+   */
+  const mergeGuest = async () => {
+    const guestToken = getCartToken()
+    if (!guestToken) {
+      return fetchCart()
+    }
+    loading.value = true
+    error.value = null
+    try {
+      const data = await mergeCart(guestToken)
+      applyCart(data)
+      setCartToken(null)
+      return data
+    } catch (err) {
+      error.value = extractErrorMessage(err, 'Не удалось перенести корзину')
       throw err
     } finally {
       loading.value = false
@@ -91,6 +118,7 @@ export const useCartStore = defineStore('cart', () => {
     addItem,
     setQuantity,
     removeItem,
+    mergeGuest,
     clearError,
   }
 })

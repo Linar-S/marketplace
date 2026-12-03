@@ -14,8 +14,8 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'catalog', component: CatalogView },
     { path: '/product/:slug', name: 'product', component: ProductView },
-    { path: '/login', name: 'login', component: LoginView },
-    { path: '/register', name: 'register', component: RegisterView },
+    { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
+    { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },
     { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
     { path: '/cart', name: 'cart', component: CartView, meta: { requiresAuth: false } },
     { path: '/orders', name: 'orders', component: OrdersView, meta: { requiresAuth: true } },
@@ -23,13 +23,19 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to) => {
   const authStore = useAuthStore()
+  await authStore.ensureSession()
+
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
-    next({ name: 'login', query: { redirect: to.fullPath } })
-  } else {
-    next()
+    return { name: 'login', query: { redirect: to.fullPath } }
   }
+
+  if (to.meta.guestOnly && authStore.isAuthenticated) {
+    return { name: 'catalog' }
+  }
+
+  return true
 })
 
 export default router

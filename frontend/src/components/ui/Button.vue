@@ -1,13 +1,14 @@
 <template>
   <button
+    :type="type"
     :class="[
       'btn',
       variant === 'primary' ? 'btn-primary' : variant === 'outline' ? 'btn-outline' : 'btn-text',
       size === 'sm' ? 'btn-sm' : size === 'lg' ? 'btn-lg' : 'btn-md',
-      disabled ? 'btn-disabled' : '',
+      disabled || loading ? 'btn-disabled' : '',
       fullWidth ? 'btn-full' : '',
     ]"
-    :disabled="disabled"
+    :disabled="disabled || loading"
     @click="$emit('click', $event)"
   >
     <span v-if="$slots.icon && !loading" class="btn-icon"><slot name="icon" /></span>
@@ -20,6 +21,7 @@
 defineProps({
   variant: { type: String, default: 'primary' }, // primary | outline | text
   size: { type: String, default: 'md' }, // sm | md | lg
+  type: { type: String, default: 'button' }, // button | submit | reset
   disabled: { type: Boolean, default: false },
   loading: { type: Boolean, default: false },
   fullWidth: { type: Boolean, default: false },

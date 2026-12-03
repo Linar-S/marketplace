@@ -9,7 +9,12 @@ from app.models.cart import Cart, CartItem
 
 async def get_cart(db: AsyncSession, user_id: int) -> Cart | None:
     result = await db.execute(
-        select(Cart).where(Cart.user_id == user_id).options(selectinload(Cart.items))
+        select(Cart)
+        .where(Cart.user_id == user_id)
+        .options(selectinload(Cart.items))
+        # Always reload items from the database: after a DELETE/UPDATE in the
+        # same session the identity map may still hold the old collection.
+        .execution_options(populate_existing=True)
     )
     return result.scalar_one_or_none()
 
