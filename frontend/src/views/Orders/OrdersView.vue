@@ -1,13 +1,15 @@
 <script setup>
 import { useOrdersStore } from '@/stores/orders'
-import { onMounted } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { computed, onMounted } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import Card from '@/components/ui/Card.vue'
 import Button from '@/components/ui/Button.vue'
 
 const ordersStore = useOrdersStore()
+const route = useRoute()
 const router = useRouter()
 
+const paymentReturned = computed(() => route.query.paid === '1')
 const goCatalog = () => router.push({ name: 'catalog' })
 
 onMounted(() => {
@@ -20,6 +22,12 @@ onMounted(() => {
     <div class="orders-header">
       <h1>Мои заказы</h1>
       <Button variant="outline" @click="ordersStore.fetchOrders">Обновить</Button>
+    </div>
+
+    <div v-if="paymentReturned" class="payment-banner">
+      <strong>Оплата прошла успешно.</strong>
+      Заказ создан после подтверждения PayTest API. Если его нет в списке ниже,
+      нажмите «Обновить».
     </div>
 
     <div v-if="ordersStore.loading" class="loading">Загрузка...</div>
@@ -51,6 +59,17 @@ onMounted(() => {
 <style scoped>
 .orders-page {
   padding: 24px;
+}
+
+.payment-banner {
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .orders-header {

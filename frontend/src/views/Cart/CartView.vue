@@ -35,11 +35,13 @@ const checkout = async () => {
 
   checkoutError.value = null
   try {
-    const order = await ordersStore.checkout()
-    await cartStore.fetchCart().catch(() => {})
-    router.push({ name: 'order', params: { id: order.id } })
+    const session = await ordersStore.startCheckout()
+    if (!session?.checkout_url) {
+      throw new Error('Сервис оплаты не вернул ссылку на оплату')
+    }
+    window.location.assign(session.checkout_url)
   } catch (err) {
-    checkoutError.value = extractErrorMessage(err, 'Ошибка оформления заказа')
+    checkoutError.value = extractErrorMessage(err, 'Не удалось перейти к оплате')
   }
 }
 </script>
@@ -107,6 +109,10 @@ const checkout = async () => {
         </Button>
         <p v-if="!authStore.isAuthenticated" class="hint">
           Для оформления заказа нужно войти в аккаунт — корзина сохранится.
+        </p>
+        <p v-else class="hint">
+          После нажатия откроется защищённая страница PayTest API. Заказ появится
+          в «Моих заказах» только после подтверждения оплаты.
         </p>
       </div>
     </div>

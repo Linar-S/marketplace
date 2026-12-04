@@ -29,8 +29,11 @@ onMounted(async () => {
 const addToCart = async () => {
   if (!product.value) return
   addError.value = null
+  const stock = Number(product.value.stock) || 0
+  // Default and minimum is exactly one item; never send 0 or more than stock.
+  const amount = Math.max(1, Math.min(Math.trunc(Number(quantity.value) || 1), stock || 1))
   try {
-    await cartStore.addItem(product.value.id, Number(quantity.value) || 1)
+    await cartStore.addItem(product.value.id, amount)
     router.push({ name: 'cart' })
   } catch (err) {
     addError.value = extractErrorMessage(err, 'Не удалось добавить товар в корзину')

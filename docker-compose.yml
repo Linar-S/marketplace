@@ -22,6 +22,23 @@ services:
       timeout: 3s
       retries: 10
 
+  paytest:
+    build: ./paytest
+    environment:
+      PAYTEST_API_KEY: "${PAYTEST_API_KEY:-paytest-dev-key}"
+      # The browser opens this URL, so it must be reachable from the host.
+      PAYTEST_PUBLIC_BASE_URL: "http://localhost:8100"
+      PAYTEST_DATABASE_PATH: "/data/paytest.db"
+    volumes:
+      - paytest_data:/data
+    ports:
+      - "8100:8100"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   backend:
     build: ./backend
     env_file: .env
@@ -33,6 +50,11 @@ services:
       REDIS_URL: "redis://redis:6379/0"
       JWT_SECRET: "${JWT_SECRET:-dev-secret-change-me}"
       CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:5173}"
+      # Server-to-server addresses inside the Compose network.
+      PAYTEST_BASE_URL: "http://paytest:8100"
+      PAYTEST_API_KEY: "${PAYTEST_API_KEY:-paytest-dev-key}"
+      PAYTEST_CALLBACK_URL: "http://backend:8000/api/v1/payments/webhook"
+      FRONTEND_BASE_URL: "${FRONTEND_BASE_URL:-http://localhost:5173}"
     volumes:
       - ./backend/app:/app/app
     ports:
@@ -41,6 +63,8 @@ services:
       db:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      paytest:
         condition: service_healthy
 
   frontend:
@@ -59,3 +83,4 @@ services:
 
 volumes:
   pgdata:
+  paytest_data:

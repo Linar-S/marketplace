@@ -53,10 +53,22 @@ async def require_sync_key(x_sync_key: str | None = Header(default=None)) -> Non
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid sync key")
 
 
+async def require_paytest_key(x_paytest_key: str | None = Header(default=None)) -> None:
+    expected = settings.paytest_api_key
+    if not expected:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="PayTest integration is not configured",
+        )
+    if x_paytest_key is None or not secrets.compare_digest(x_paytest_key, expected):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid PayTest key")
+
+
 __all__ = [
     "get_cart_token",
     "get_current_user",
     "get_db",
     "get_optional_user",
+    "require_paytest_key",
     "require_sync_key",
 ]

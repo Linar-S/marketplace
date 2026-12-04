@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { getOrders, getOrder, checkout } from '../api/orders.js'
+import { getOrders, getOrder, startCheckout as startCheckoutRequest } from '../api/orders.js'
 import { extractErrorMessage } from '../utils/errors.js'
 
 export const useOrdersStore = defineStore('orders', () => {
@@ -36,15 +36,13 @@ export const useOrdersStore = defineStore('orders', () => {
     }
   }
 
-  const checkoutOrder = async () => {
+  const startCheckout = async () => {
     loading.value = true
     error.value = null
     try {
-      const data = await checkout()
-      orders.value.unshift(data)
-      return data
+      return await startCheckoutRequest()
     } catch (err) {
-      error.value = extractErrorMessage(err, 'Ошибка оформления заказа')
+      error.value = extractErrorMessage(err, 'Не удалось перейти к оплате')
       throw err
     } finally {
       loading.value = false
@@ -61,7 +59,7 @@ export const useOrdersStore = defineStore('orders', () => {
     error,
     fetchOrders,
     fetchOrder,
-    checkout: checkoutOrder,
+    startCheckout,
     clearError,
   }
 })

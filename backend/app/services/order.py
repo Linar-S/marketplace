@@ -26,12 +26,19 @@ async def get_user_order(db: AsyncSession, user: User, order_id: int) -> Order:
     return order
 
 
-async def checkout(db: AsyncSession, user: User) -> Order:
+async def build_order_from_cart(db: AsyncSession, user: User) -> Order:
+    """Turn the user's cart into an order without committing.
+
+    The caller is responsible for the transaction. The payment webhook uses
+    this to write the order and the payment status in one commit.
+    """
     cart = await crud_cart.get_cart(db, user.id)
     if cart is None or not cart.items:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cart is empty")
 
-    products = await crud_product.get_products_for_update(db, [item.product_id for item in cart.items])
+    products = await crud_product.get_products_for_update(
+        db, [item.product_id for item in cart.items]
+    )
     by_id = {product.id: product for product in products}
 
     order = Order(user_id=user.id, status="placed", total=Decimal("0.00"), onec_status="pending")
@@ -67,6 +74,12 @@ async def checkout(db: AsyncSession, user: User) -> Order:
 
     order.total = total.quantize(Decimal("0.01"))
     await crud_cart.clear_cart(db, cart)
+    return order
+
+
+async def create_order_from_cart(db: AsyncSession, user: User) -> Order:
+    """Create an order immediately (admin/manual flow, not the storefront)."""
+    order = await build_order_from_cart(db, user)
     await db.commit()
 
     # The order is already stored. A 1C outage must not roll the purchase back.

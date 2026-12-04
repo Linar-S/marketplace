@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     onec_password: str = ""
     onec_products_path: str = "/odata/standard.odata/Catalog_Номенклатура"
     onec_orders_path: str = "/hs/marketplace/orders"
+    paytest_base_url: str = "http://127.0.0.1:8100"
+    paytest_api_key: str = "paytest-dev-key"
+    paytest_callback_url: str = "http://127.0.0.1:8000/api/v1/payments/webhook"
+    paytest_timeout_seconds: float = 10.0
+    frontend_base_url: str = "http://localhost:5173"
 
     model_config = SettingsConfigDict(
         env_file=str(PROJECT_ROOT / ".env"),

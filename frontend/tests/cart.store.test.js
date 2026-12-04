@@ -53,6 +53,22 @@ describe('cart store', () => {
     assert.equal(getCartToken(), null)
   })
 
+  it('adds exactly one item when quantity is omitted', async () => {
+    let body = null
+    installAdapter(apiClient, {
+      '/cart/items': (config) => {
+        body = JSON.parse(config.data)
+        return { data: CART }
+      },
+    })
+    const store = useCartStore()
+
+    await store.addItem(1)
+
+    assert.equal(body.product_id, 1)
+    assert.equal(body.quantity, 1)
+  })
+
   it('exposes backend errors to the view', async () => {
     installAdapter(apiClient, {
       '/cart/items': { status: 409, data: { detail: 'Not enough stock for Смартфон' } },

@@ -10,8 +10,8 @@ describe('extractErrorMessage', () => {
   })
 
   it('keeps unknown string details', () => {
-    const error = { response: { data: { detail: 'Cart is empty' } } }
-    assert.equal(extractErrorMessage(error), 'Cart is empty')
+    const error = { response: { data: { detail: 'Something unexpected happened' } } }
+    assert.equal(extractErrorMessage(error), 'Something unexpected happened')
   })
 
   it('joins pydantic validation errors', () => {

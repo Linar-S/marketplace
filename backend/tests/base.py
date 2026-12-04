@@ -12,8 +12,9 @@ from __future__ import annotations
 
 import asyncio
 import unittest
+from decimal import Decimal
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 from httpx import ASGITransport, AsyncClient
@@ -103,3 +104,52 @@ class ApiTestCase(unittest.IsolatedAsyncioTestCase):
         response = await self.client.get("/api/v1/catalog/products")
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()["items"][0]
+
+    # ------------------------------------------------------- payment helpers
+    @property
+    def paytest_headers(self) -> dict[str, str]:
+        return {"X-PayTest-Key": settings.paytest_api_key}
+
+    async def start_payment(
+        self,
+        headers: dict[str, str],
+        provider_payment_id: str = "pt_test_1",
+    ) -> dict[str, Any]:
+        provider = {
+            "payment_id": provider_payment_id,
+            "checkout_url": f"http://paytest.test/pay/{provider_payment_id}",
+            "amount": "0.00",
+            "currency": "RUB",
+            "status": "pending",
+        }
+        with patch(
+            "app.services.payment.create_payment",
+            new=AsyncMock(return_value=provider),
+        ):
+            response = await self.client.post("/api/v1/orders/checkout", headers=headers)
+        self.assertEqual(response.status_code, 201, response.text)
+        return response.json()
+
+    async def send_payment_webhook(
+        self,
+        provider_payment_id: str,
+        amount: Decimal | str,
+        *,
+        provider_status: str = "paid",
+        headers: dict[str, str] | None = None,
+    ):
+        provider = {
+            "payment_id": provider_payment_id,
+            "status": provider_status,
+            "amount": str(amount),
+            "currency": "RUB",
+        }
+        with patch(
+            "app.services.payment.get_payment",
+            new=AsyncMock(return_value=provider),
+        ):
+            return await self.client.post(
+                "/api/v1/payments/webhook",
+                json={"payment_id": provider_payment_id, "status": provider_status},
+                headers=headers or self.paytest_headers,
+            )

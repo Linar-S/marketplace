@@ -10,7 +10,16 @@ export const getOrder = async (orderId) => {
   return response.data
 }
 
-export const checkout = async () => {
+/**
+ * Creates a payment session in PayTest API.
+ * The order itself appears only after PayTest confirms the payment.
+ */
+export const startCheckout = async () => {
   const response = await apiClient.post('/orders/checkout')
+  return response.data
+}
+
+export const getPaymentStatus = async (paymentId) => {
+  const response = await apiClient.get(`/payments/${paymentId}`)
   return response.data
 }

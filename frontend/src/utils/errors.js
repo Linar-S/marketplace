@@ -5,6 +5,11 @@ const AUTH_MESSAGES = {
   'Not authenticated': 'Требуется авторизация',
   'Invalid or expired token': 'Сессия истекла, войдите снова',
   'User is inactive or missing': 'Пользователь не найден или заблокирован',
+  'Payment service is unavailable': 'Сервис оплаты недоступен. Попробуйте позже.',
+  'Payment service error': 'Сервис оплаты вернул ошибку. Попробуйте позже.',
+  'Payment service returned an invalid payment id': 'Сервис оплаты вернул некорректный платёж.',
+  'Payment service returned an invalid checkout url': 'Сервис оплаты не вернул ссылку на оплату.',
+  'Cart is empty': 'Корзина пуста',
 }
 
 /**
